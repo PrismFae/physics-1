@@ -15,9 +15,16 @@ const unsigned int TARGET_FPS = 50; //frames/second
 float dt = 1.0f / TARGET_FPS; //seconds/frame
 float time = 0;
 
+enum FizziksShape
+{
+	CIRCLE,
+	HALF_SPACE
+};
+
 class FizziksObjekt
 {
 public:
+	bool isStatic = false; // if this is set to true, don't move object according to velocity or gravity
 	Vector2 position = { 0,0 };
 	Vector2 velocity = { 0,0 };
 	float mass = 1; // in kg
@@ -30,12 +37,9 @@ public:
 		DrawCircle(position.x, position.y, 2, color);
 		//DrawText(name.c_str(), position.x, position.y, 12, LIGHTGRAY);
 	}
-};
 
-class FizziksBox : public FizziksObjekt
-{
-public:
-	Vector2 size; // x = width, y = height
+	virtual FizziksShape Shape() = 0; // This is a pure virtual, or "abstract" function. 
+	//It is a declaration that has no definition itself, but must be defined in child classes.
 };
 
 class FizziksCircle : public FizziksObjekt
@@ -55,6 +59,56 @@ public:
 		//Draw velocity (for fun)
 		DrawLineEx(position, position + velocity, 1, color);
 	}
+
+	FizziksShape Shape() override
+	{
+		return CIRCLE;
+	}
+};
+
+class FizziksHalfspace : public FizziksObjekt
+{
+private:
+	//FizziksObjekt::position in this context represents an arbitrary point that lies on the line.
+	float rotation = 0;
+	Vector2 normal = {0, -1}; // normal vector represents the direction perpendicular to the surface, pointing away from it.
+	//We always keep normal vectors at a magnitude of 1, so they denote orrientation, but no magnitude
+
+public:
+	void setRotationDegrees(float rotationInDegrees)
+	{
+		rotation = rotationInDegrees;
+		normal = Vector2Rotate({ 0, -1 }, rotation * DEG2RAD);
+	}
+
+	float getRotation()
+	{
+		return rotation;
+	}
+
+	Vector2 getNormal()
+	{
+		return normal;
+	}
+
+	void draw() override
+	{
+		//Draw arbitrary point on the line
+		DrawCircle(position.x, position.y, 8, color);
+
+		//Draw normal vector, perpendicular to the surface
+		DrawLineEx(position, position + normal * 30, 1, color);
+
+		//Draw the line/surface
+		//Rotate function takes radians. 360 degrees = 2PI radians 
+		Vector2 parallelToSurface = Vector2Rotate(normal, PI * 0.5f);
+		DrawLineEx(position - parallelToSurface * 4000, position + parallelToSurface * 4000, 1, color);
+	}
+
+	FizziksShape Shape() override
+	{
+		return HALF_SPACE;
+	}
 };
 
 bool CircleCircleOverlap(FizziksCircle* circleA, FizziksCircle* circleB) // returns true if circles are overlapping
@@ -68,6 +122,23 @@ bool CircleCircleOverlap(FizziksCircle* circleA, FizziksCircle* circleB) // retu
 	}
 	else
 		return false; // not overlapping
+}
+
+//TODO:
+// Returns true if the circle overlaps the halfspace, false otherwise
+bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if circles are overlapping
+{
+	//TODO: ... all of this...
+	Vector2 displacementToCircle = circle->position - halfspace->position;
+	
+	float distance = Vector2Length(displacementToCircle);
+	
+	DrawLineEx(circle->position, halfspace->position, 1, GRAY);
+
+	Vector2 midpoint = halfspace->position + displacementToCircle * 0.5f;
+	DrawText(TextFormat("D: %6.0f", distance), midpoint.x, midpoint.y, 30, GRAY);
+
+	return true; //TODO: actually make it depend on the geometry...
 }
 
 class FizziksWorld
@@ -93,6 +164,9 @@ public:
 		{
 			FizziksObjekt* objekt = objekts[i];
 
+			// Avoid modifying position and applying gravity to objects we label "static"
+			if (objekt->isStatic) continue; 
+
 			//vel = change in position / time, therefore     change in position = vel * time 
 			objekt->position = objekt->position + objekt->velocity * dt;
 			//accel = deltaV / time (change in velocity over time) therefore     deltaV = accel * time
@@ -104,6 +178,12 @@ public:
 
 	void checkCollisions()
 	{
+		//Start by painting everything green. When they touch they will be turned red and stay that way
+		for (int i = 0; i < objekts.size(); i++)
+		{
+			objekts[i]->color = GREEN;
+		}
+
 		//assuming all objects in objekts are circles...
 		//for each object...
 		for (int i = 0; i < objekts.size(); i++)
@@ -112,20 +192,33 @@ public:
 			for (int j = i + 1; j < objekts.size(); j++)
 			{
 				FizziksObjekt* objektPointerA = objekts[i];
-				FizziksCircle* circlePointerA = (FizziksCircle*)objektPointerA;
-
 				FizziksObjekt* objektPointerB = objekts[j];
-				FizziksCircle* circlePointerB = (FizziksCircle*)objektPointerB;
+				
+				//Ask objects what shape they are
+				FizziksShape shapeOfA = objektPointerA->Shape();
+				FizziksShape shapeOfB = objektPointerB->Shape();
 
-				if (CircleCircleOverlap(circlePointerA, circlePointerB))
+				bool didOverlap = false;
+
+				//
+				if (shapeOfA == CIRCLE && shapeOfB == CIRCLE)
+				{
+					didOverlap = CircleCircleOverlap((FizziksCircle*)objektPointerA, (FizziksCircle*)objektPointerB);
+				}
+					//If one is a circle and one is a halfspace
+				else if (shapeOfA == CIRCLE && shapeOfB == HALF_SPACE)
+				{
+					didOverlap = CircleHalfspaceOverlap((FizziksCircle*)objektPointerA, (FizziksHalfspace*)objektPointerB);
+				}
+				else if (shapeOfA == HALF_SPACE && shapeOfB == CIRCLE)
+				{
+					didOverlap = CircleHalfspaceOverlap((FizziksCircle*)objektPointerB, (FizziksHalfspace*)objektPointerA);
+				}
+			
+				if(didOverlap)
 				{
 					objektPointerA->color = RED;
 					objektPointerB->color = RED;
-				}
-				else
-				{
-					objektPointerA->color = GREEN;
-					objektPointerB->color = GREEN;
 				}
 			}
 		}
@@ -136,6 +229,7 @@ float speed = 100;
 float angle = 0;
 
 FizziksWorld world;
+FizziksHalfspace halfspace;
 
 //Remove objects offscreen
 void cleanup()
@@ -214,6 +308,14 @@ void draw()
 
 	DrawLineEx(startPos, startPos + velocity, 3, RED);
 
+	//Controls for halfspace
+	GuiSliderBar(Rectangle{  80, 200, 240, 30 }, "X", TextFormat("%.0f", halfspace.position.x), &halfspace.position.x, 0, GetScreenWidth());
+	GuiSliderBar(Rectangle{ 380, 200, 240, 30 }, "Y", TextFormat("%.0f", halfspace.position.y), &halfspace.position.y, 0, GetScreenHeight());
+	
+	float halfspaceRotation = halfspace.getRotation();
+	GuiSliderBar(Rectangle{ 700, 200, 200, 30 }, "Rotation", TextFormat("%.0f", halfspace.getRotation()), &halfspaceRotation, -360, 360);
+	halfspace.setRotationDegrees(halfspaceRotation);
+
 	//Draw all physics objects!
 	for (int i = 0; i < world.objekts.size(); i++)
 	{
@@ -232,6 +334,9 @@ int main()
 {
 	InitWindow(InitialWidth, InitialHeight, "GAME2005 Joss Moo-Young 123456789");
 	SetTargetFPS(TARGET_FPS);
+	halfspace.isStatic = true;
+	halfspace.position = { 500, 700 };
+	world.add(&halfspace);
 
 	while (!WindowShouldClose()) // Loops TARGET_FPS times per second
 	{
