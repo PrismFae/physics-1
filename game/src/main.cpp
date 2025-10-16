@@ -128,15 +128,24 @@ bool CircleCircleOverlap(FizziksCircle* circleA, FizziksCircle* circleB) // retu
 // Returns true if the circle overlaps the halfspace, false otherwise
 bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if circles are overlapping
 {
-	//TODO: ... all of this...
+	//Get a displacement vector FROM the arbitrary point on the halfspace TO the circle
 	Vector2 displacementToCircle = circle->position - halfspace->position;
-	
-	float distance = Vector2Length(displacementToCircle);
-	
-	DrawLineEx(circle->position, halfspace->position, 1, GRAY);
+	//Let D be the DOT PRODUCT of this displacement and the Normal vector.
+	//If D < 0, circle is behind it and overlapping, if D > 0, circle is in front. If 0 < D < circle.radius, overlapping
+	//In other words... return (D < radius)
+	//return (Dot(displacement, normal) < radius)
 
-	Vector2 midpoint = halfspace->position + displacementToCircle * 0.5f;
-	DrawText(TextFormat("D: %6.0f", distance), midpoint.x, midpoint.y, 30, GRAY);
+	float dot = Vector2DotProduct(displacementToCircle, halfspace->getNormal());
+	/*
+	* Vector projection Proj a onto b(both are vectors) =
+		a dot b * (b/||b||)
+		If b is already normalized, we don't need to bother dividing by its magnitude
+	*/
+	Vector2 projectionDisplacementOntoNormal = halfspace->getNormal() * dot; 
+
+	DrawLineEx(circle->position, circle->position - projectionDisplacementOntoNormal, 1, GRAY);
+	Vector2 midpoint = circle->position - projectionDisplacementOntoNormal * 0.5f;
+	DrawText(TextFormat("D: %6.0f", dot), midpoint.x, midpoint.y, 30, GRAY);
 
 	return true; //TODO: actually make it depend on the geometry...
 }
