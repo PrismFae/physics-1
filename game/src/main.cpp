@@ -128,17 +128,23 @@ bool CircleCircleOverlap(FizziksCircle* circleA, FizziksCircle* circleB) // retu
 // Returns true if the circle overlaps the halfspace, false otherwise
 bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if circles are overlapping
 {
-	//TODO: ... all of this...
+	//Get the displacement vector FROM the halfspace TO the circle
 	Vector2 displacementToCircle = circle->position - halfspace->position;
 	
-	float distance = Vector2Length(displacementToCircle);
-	
-	DrawLineEx(circle->position, halfspace->position, 1, GRAY);
+	//Take the dot product of the displacement, or Scalar Projection
+	//dot = Dot(displacementToCircle,Normal)
 
-	Vector2 midpoint = halfspace->position + displacementToCircle * 0.5f;
-	DrawText(TextFormat("D: %6.0f", distance), midpoint.x, midpoint.y, 30, GRAY);
+	//if(dot < radius) then overlapping, return true. Else return false.
 
-	return true; //TODO: actually make it depend on the geometry...
+	float dot = Vector2DotProduct(displacementToCircle, halfspace->getNormal());
+	Vector2 vectorProjection = halfspace->getNormal() * dot;
+
+	DrawLineEx(circle->position, circle->position - vectorProjection, 1, GRAY);
+
+	Vector2 midpoint = circle->position - vectorProjection * 0.5f;
+	DrawText(TextFormat("D: %6.0f", dot), midpoint.x, midpoint.y, 30, GRAY);
+
+	return true;
 }
 
 class FizziksWorld
