@@ -124,9 +124,26 @@ bool CircleCircleOverlap(FizziksCircle* circleA, FizziksCircle* circleB) // retu
 		return false; // not overlapping
 }
 
-//TODO:
-// Returns true if the circle overlaps the halfspace, false otherwise
-bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if circles are overlapping
+bool CircleCircleCollisionResponse(FizziksCircle* circleA, FizziksCircle* circleB) // returns true if circles are overlapping
+{
+	Vector2 displacementFromAToB = circleB->position - circleA->position;
+	float distance = Vector2Length(displacementFromAToB);//Use pythagorean theorem to get magnitude of displacement vector between circles to get a distance
+	float sumOfRadii = circleA->radius + circleB->radius;
+	float overlap = sumOfRadii - distance;
+
+	if (overlap > 0)
+	{
+		Vector2 normal = displacementFromAToB / distance;
+		Vector2 mtv = normal * overlap; // minimum translation vector (to move to have objects no longer overlapping)
+		circleA->position -= mtv * 0.5f;
+		circleB->position += mtv * 0.5f;
+		return true; //overlapping
+	}
+	else
+		return false; // not overlapping
+}
+
+bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if overlapping
 {
 	//Get a displacement vector FROM the arbitrary point on the halfspace TO the circle
 	Vector2 displacementToCircle = circle->position - halfspace->position;
@@ -147,7 +164,32 @@ bool CircleHalfspaceOverlap(FizziksCircle* circle, FizziksHalfspace* halfspace) 
 	Vector2 midpoint = circle->position - projectionDisplacementOntoNormal * 0.5f;
 	DrawText(TextFormat("D: %6.0f", dot), midpoint.x, midpoint.y, 30, GRAY);
 
-	return true; //TODO: actually make it depend on the geometry...
+	return dot < circle->radius;
+}
+
+bool CircleHalfspaceCollisionResponse(FizziksCircle* circle, FizziksHalfspace* halfspace) // returns true if overlapping
+{
+	Vector2 displacementToCircle = circle->position - halfspace->position;
+	float dot = Vector2DotProduct(displacementToCircle, halfspace->getNormal());
+	Vector2 projectionDisplacementOntoNormal = halfspace->getNormal() * dot;
+
+	DrawLineEx(circle->position, circle->position - projectionDisplacementOntoNormal, 1, GRAY);
+	Vector2 midpoint = circle->position - projectionDisplacementOntoNormal * 0.5f;
+	DrawText(TextFormat("D: %6.0f", dot), midpoint.x, midpoint.y, 30, GRAY);
+
+	float overlap = circle->radius - dot;
+
+	if (overlap > 0)
+	{
+		//Move!
+		Vector2 mtv = halfspace->getNormal() * overlap;
+		circle->position += mtv;
+		return true;
+	}
+	else
+	{
+		return false;
+	}
 }
 
 class FizziksWorld
@@ -212,16 +254,16 @@ public:
 				//
 				if (shapeOfA == CIRCLE && shapeOfB == CIRCLE)
 				{
-					didOverlap = CircleCircleOverlap((FizziksCircle*)objektPointerA, (FizziksCircle*)objektPointerB);
+					didOverlap = CircleCircleCollisionResponse((FizziksCircle*)objektPointerA, (FizziksCircle*)objektPointerB);
 				}
 					//If one is a circle and one is a halfspace
 				else if (shapeOfA == CIRCLE && shapeOfB == HALF_SPACE)
 				{
-					didOverlap = CircleHalfspaceOverlap((FizziksCircle*)objektPointerA, (FizziksHalfspace*)objektPointerB);
+					didOverlap = CircleHalfspaceCollisionResponse((FizziksCircle*)objektPointerA, (FizziksHalfspace*)objektPointerB);
 				}
 				else if (shapeOfA == HALF_SPACE && shapeOfB == CIRCLE)
 				{
-					didOverlap = CircleHalfspaceOverlap((FizziksCircle*)objektPointerB, (FizziksHalfspace*)objektPointerA);
+					didOverlap = CircleHalfspaceCollisionResponse((FizziksCircle*)objektPointerB, (FizziksHalfspace*)objektPointerA);
 				}
 			
 				if(didOverlap)
@@ -239,6 +281,7 @@ float angle = 0;
 
 FizziksWorld world;
 FizziksHalfspace halfspace;
+FizziksHalfspace halfspace2;
 
 //Remove objects offscreen
 void cleanup()
@@ -344,8 +387,13 @@ int main()
 	InitWindow(InitialWidth, InitialHeight, "GAME2005 Joss Moo-Young 123456789");
 	SetTargetFPS(TARGET_FPS);
 	halfspace.isStatic = true;
-	halfspace.position = { 500, 700 };
+	halfspace.position = { 300, 900 };
+	halfspace.setRotationDegrees(15);
 	world.add(&halfspace);
+	halfspace2.isStatic = true;
+	halfspace2.position = { 900, 900 };
+	halfspace2.setRotationDegrees(-15);
+	world.add(&halfspace2);
 
 	while (!WindowShouldClose()) // Loops TARGET_FPS times per second
 	{
