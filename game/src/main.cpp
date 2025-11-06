@@ -379,6 +379,24 @@ void draw()
 		// Circle.draw() on a Circle, Box.draw() on a Box
 	}
 
+	Vector2 CirclePos = { 800,800 };
+	DrawCircleLines(CirclePos.x, CirclePos.y, 50, DARKGREEN);
+	
+	float mass = 8;
+	//Gravity
+	Vector2 ForceGravity = world.accelerationGravity * mass;
+	DrawLine(CirclePos.x, CirclePos.y, CirclePos.x + ForceGravity.x, CirclePos.y + ForceGravity.y, PURPLE);
+
+	//Normal
+	Vector2 FgPerp = halfspace.getNormal() * Vector2DotProduct(ForceGravity, halfspace.getNormal());
+	Vector2 FNormal = FgPerp * -1;
+	DrawLine(CirclePos.x, CirclePos.y, CirclePos.x + FNormal.x, CirclePos.y + FNormal.y, GREEN);
+
+	//Friction
+	Vector2 FgPara = ForceGravity - FgPerp;
+	Vector2 Ffriction = FgPara * -1;
+	DrawLine(CirclePos.x, CirclePos.y, CirclePos.x + Ffriction.x, CirclePos.y + Ffriction.y, ORANGE);
+
 	EndDrawing();
 }
 
@@ -390,10 +408,10 @@ int main()
 	halfspace.position = { 300, 900 };
 	halfspace.setRotationDegrees(15);
 	world.add(&halfspace);
-	halfspace2.isStatic = true;
+	/*halfspace2.isStatic = true;
 	halfspace2.position = { 900, 900 };
 	halfspace2.setRotationDegrees(-15);
-	world.add(&halfspace2);
+	world.add(&halfspace2);*/
 
 	while (!WindowShouldClose()) // Loops TARGET_FPS times per second
 	{
