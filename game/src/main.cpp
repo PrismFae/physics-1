@@ -514,6 +514,7 @@ void draw()
 	EndDrawing();
 }
 
+
 int main()
 {
 	InitWindow(InitialWidth, InitialHeight, "GAME2005 Joss Moo-Young 123456789");
@@ -523,6 +524,47 @@ int main()
 	halfspace.setRotationDegrees(0);
 	world.add(&halfspace);
 	halfspace.grippiness = 1;
+	//halfspace2.isStatic = true;
+	//halfspace2.position = { 900, 900 };
+	//halfspace2.setRotationDegrees(-15);
+	//world.add(&halfspace2);
+
+
+	FizziksCircle* circleA = new FizziksCircle();
+	FizziksCircle* circleB = new FizziksCircle();
+	FizziksCircle* circleC = new FizziksCircle();
+	FizziksCircle* circleD = new FizziksCircle();
+
+	circleA->position = { 200, 600 };
+	circleA->radius = 20;
+		   
+	circleB->position = { 200, 800 };
+	circleB->radius = 20;
+		   
+	circleC->position = { 400, 500 };
+	circleC->radius = 30;
+	circleC->color = PURPLE;
+	circleC->velocity = { 100, 0 };
+		   
+	circleD->position = { 800, 500 };
+	circleD->radius = 30;
+	circleD->color = PINK;
+	circleD->velocity = { -100, 0 };
+
+	world.add(circleA);
+	world.add(circleB);
+	world.add(circleC);
+	world.add(circleD);
+
+	halfspace.isStatic = true;
+	halfspace.position = { 300, 950 };
+	halfspace.setRotationDegrees(0);
+	world.add(&halfspace);
+	halfspace.grippiness = 1;
+
+
+
+
 	//halfspace2.isStatic = true;
 	//halfspace2.position = { 900, 900 };
 	//halfspace2.setRotationDegrees(-15);
