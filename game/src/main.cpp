@@ -10,6 +10,7 @@ See documentation here: https://www.raylib.com/, and examples here: https://www.
 #include "game.h"
 #include <string>
 #include <vector>
+#include <minmax.h>
 
 const unsigned int TARGET_FPS = 50; //frames/second
 float dt = 1.0f / TARGET_FPS; //seconds/frame
@@ -141,7 +142,7 @@ private:
 public: 
 	std::vector<FizziksObjekt*> objekts; // All objects in physics simulation
 	
-	Vector2 accelerationGravity = {0, 10};
+	Vector2 accelerationGravity = {0, 50};
 
 	void add(FizziksObjekt* newObject) // Add to physics simulation
 	{
@@ -211,10 +212,10 @@ public:
 	void checkCollisions()
 	{
 		//Start by painting everything green. When they touch they will be turned red and stay that way
-		for (int i = 0; i < objekts.size(); i++)
+	/*	for (int i = 0; i < objekts.size(); i++)
 		{
 			objekts[i]->color = GREEN;
-		}
+		}*/
 
 		//assuming all objects in objekts are circles...
 		//for each object...
@@ -247,18 +248,18 @@ public:
 					didOverlap = CircleHalfspaceCollisionResponse((FizziksCircle*)objektPointerB, (FizziksHalfspace*)objektPointerA);
 				}
 			
-				if(didOverlap)
+				/*if(didOverlap)
 				{
 					objektPointerA->color = RED;
 					objektPointerB->color = RED;
-				}
+				}*/
 			}
 		}
 	}
 };
 
-float speed = 0;
-float angle = 0;
+float speed = 100;
+float angle = 90;
 
 FizziksWorld world;
 FizziksHalfspace halfspace;
@@ -340,13 +341,11 @@ bool CircleHalfspaceCollisionResponse(FizziksCircle* circle, FizziksHalfspace* h
 
 	float overlap = circle->radius - dot;
 
-	if (overlap > 0)
+	if (overlap >= 0)
 	{
 		//Move!
 		Vector2 mtv = halfspace->getNormal() * overlap;
 		circle->position += mtv;
-
-
 
 		//Get Gravity Force
 		Vector2 Fgravity = world.accelerationGravity * circle->mass;
@@ -362,14 +361,18 @@ bool CircleHalfspaceCollisionResponse(FizziksCircle* circle, FizziksHalfspace* h
 		//F is the max magnitude of force of friction,
 		//N is magnitude of the normal force.
 		float u = circle->grippiness * halfspace->grippiness;
-		float frictionMagnitude = u * Vector2Length(Fnormal); 
+		float frictionMagnitudeMax = u * Vector2Length(Fnormal); 
 
 		//The direction of friction = opposite other applied forces in the surface plane
 		Vector2 FgPara = Fgravity - FgPerp;
 		Vector2 frictionDirection = Vector2Normalize(FgPara) * -1;
 
+		float fgParaMag = Vector2Length(FgPara);
+		float clampedFriction = min(frictionMagnitudeMax, fgParaMag);
+		//clamp magnitude of friction force so it doesn't exceed FgPara...
+
 		// Direction of frictionDirection, with magnitude of frictionMagnitude
-		Vector2 Ffriction = frictionDirection * frictionMagnitude;
+		Vector2 Ffriction = frictionDirection * clampedFriction;
 
 		float frictionForceLength = Vector2Length(Ffriction);
 
@@ -493,24 +496,6 @@ void draw()
 		// Circle.draw() on a Circle, Box.draw() on a Box
 	}
 
-	/*
-	//Draw FBD
-	Vector2 location = { 300,800 };
-	DrawCircleLines(location.x, location.y, 100, WHITE);
-	float mass = 8;
-	//Draw Gravity
-	Vector2 Fgravity = world.accelerationGravity * mass;
-	DrawLine(location.x, location.y, location.x + Fgravity.x, location.y + Fgravity.y, PURPLE);
-	//Draw Normal Force
-	Vector2 FgPerp = halfspace.getNormal() * Vector2DotProduct(Fgravity, halfspace.getNormal());
-	Vector2 Fnormal = FgPerp * -1;
-	DrawLine(location.x, location.y, location.x + Fnormal.x, location.y + Fnormal.y, GREEN);
-	//Draw Friction
-	Vector2 FgPara = Fgravity - FgPerp;
-	Vector2 Ffriction = FgPara * -1;
-	DrawLine(location.x, location.y, location.x + Ffriction.x, location.y + Ffriction.y, ORANGE);
-	*/
-
 	EndDrawing();
 }
 
@@ -535,21 +520,23 @@ int main()
 	FizziksCircle* circleC = new FizziksCircle();
 	FizziksCircle* circleD = new FizziksCircle();
 
-	circleA->position = { 200, 600 };
-	circleA->radius = 20;
+	circleA->position = { 300, 550 };
+	circleA->radius = 10;
 		   
-	circleB->position = { 200, 800 };
-	circleB->radius = 20;
-		   
-	circleC->position = { 400, 500 };
+	circleB->position = { 300, 600 };
+	circleB->radius = 30;
+	circleB->mass = 5;
+	circleB->color = YELLOW;
+
+	circleC->position = { 400, 800 };
 	circleC->radius = 30;
 	circleC->color = PURPLE;
 	circleC->velocity = { 100, 0 };
 		   
-	circleD->position = { 800, 500 };
+	circleD->position = { 800, 800 };
 	circleD->radius = 30;
 	circleD->color = PINK;
-	circleD->velocity = { -100, 0 };
+	circleD->velocity = { 0, 0 };
 
 	world.add(circleA);
 	world.add(circleB);
