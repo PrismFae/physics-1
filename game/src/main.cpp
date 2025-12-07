@@ -16,6 +16,7 @@ const unsigned int TARGET_FPS = 50; //frames/second
 float dt = 1.0f / TARGET_FPS; //seconds/frame
 float time = 0;
 float coefficientOfFriction = 0.5f;
+float restitution = 0.9f; 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -39,7 +40,8 @@ public:
 	Vector2 velocity = { 0,0 }; // in px/s
 	float mass = 1; // in kg
 	Vector2 netForce = { 0,0 }; // in N
-	float grippiness = 0.1f;
+	float grippiness = 0.1f; // for determining coefficient of friction
+	float bounciness = 0.5f; // restitution
 
 	std::string name = "objekt";		
 	Color color = RED;
@@ -299,6 +301,28 @@ bool CircleCircleCollisionResponse(FizziksCircle* circleA, FizziksCircle* circle
 		Vector2 mtv = normal * overlap; // minimum translation vector (to move to have objects no longer overlapping)
 		circleA->position -= mtv * 0.5f;
 		circleB->position += mtv * 0.5f;
+
+		// From perspective of A; how fast is B moving towards or away from A
+		Vector2 velocityBRelativeToA = circleB->velocity - circleA->velocity;
+		float closingVelocity1D = Vector2DotProduct(velocityBRelativeToA, normal);  // closing speed
+		// if dot is negative then we are colliding
+		if (closingVelocity1D >= 0)
+			return true;
+
+		float restitution = circleA->bounciness * circleB ->bounciness; // Bouciness
+
+		float totalMass = circleA->mass + circleB->mass;
+		// how much they must bounce
+		float impulseMagnitude = ((1.f + restitution) * closingVelocity1D * circleA->mass * circleB->mass) / totalMass;
+		
+		// A--> <--B
+		Vector2 impulseForA = normal * impulseMagnitude;
+		Vector2 impulseForB = normal * -impulseMagnitude;
+
+		// Apply impulse by mass for momentum conservation
+		circleA->velocity += impulseForA / circleA->mass;
+		circleB->velocity += impulseForB / circleB->mass;
+
 		return true; //overlapping
 	}
 	else
@@ -378,6 +402,18 @@ bool CircleHalfspaceCollisionResponse(FizziksCircle* circle, FizziksHalfspace* h
 
 		circle->netForce += Ffriction;
 		DrawLineEx(circle->position, circle->position + Ffriction, 2, ORANGE);
+		
+		// lab 7 bounce
+		// From perspective of A
+		float closingVelocity1D = Vector2DotProduct(circle->velocity, halfspace->getNormal());  // closing speed
+
+		// if dot is negative then we are colliding
+		if (closingVelocity1D >= 0)
+			return true;
+
+		float restitution = circle->bounciness * halfspace->bounciness; // Bouciness
+
+		circle->velocity += halfspace->getNormal() * circle->velocity * (1.f + restitution);
 
 		return true;
 	}
@@ -444,6 +480,7 @@ void update()
 		newBird->radius = (rand() % 26) + 5; // radius from 5-30
 		Color randomColor = {rand() % 256 , rand() % 256, rand() % 256, 255};
 		newBird->color = randomColor;
+		newBird->bounciness = restitution;
 
 		world.add(newBird); // Add bird to simulation
 	}
@@ -454,8 +491,6 @@ void draw()
 {
 	BeginDrawing();
 	ClearBackground(BLACK);
-	DrawText("Joss Moo-Young 123456789", 10, float(GetScreenHeight() - 30), 20, LIGHTGRAY);
-
 
 	GuiSliderBar(Rectangle{ 10, 15, 1000, 20 }, "", TextFormat("%.2f", time), &time, 0, 240);
 
@@ -484,6 +519,9 @@ void draw()
 
 	//Control for friction
 	GuiSliderBar(Rectangle{ 80, 240, 200, 30 }, "u", TextFormat("%.2f", halfspace.grippiness), &halfspace.grippiness, 0, 1);
+
+	// Restitution
+	GuiSliderBar(Rectangle{ 80, 300, 200, 30 }, "Restitution", TextFormat("%.2f", restitution), &restitution, 0, 1);
 	
 	//Draw all physics objects!
 	for (int i = 0; i < world.objekts.size(); i++)
@@ -499,10 +537,73 @@ void draw()
 	EndDrawing();
 }
 
+void BouncyBall()
+{
+	FizziksCircle* bouncyBall = new FizziksCircle();
+	bouncyBall->radius = 30;
+	bouncyBall->position = { 600, 400 };
+	bouncyBall->bounciness = 0.9f;
+	bouncyBall->mass = 2.0f;
+	bouncyBall->color = RED;
+	world.add(bouncyBall);  
+
+	halfspace.isStatic = true;
+	halfspace.position = { 300, 950 };
+	halfspace.setRotationDegrees(0);
+	world.add(&halfspace);
+	halfspace.grippiness = 1;
+}
+
+void PoolTable()
+{
+	FizziksCircle* stationaryBall = new FizziksCircle();
+	stationaryBall->radius = 20;
+	stationaryBall->position = { 1000, 950 };
+	stationaryBall->color = YELLOW;
+	world.add(stationaryBall);
+
+	FizziksCircle* movingBall = new FizziksCircle();
+	movingBall->radius = 20;
+	movingBall->position = { 400, 950 };
+	movingBall->velocity = { 400, 0 };
+	movingBall->color = GREEN;
+	world.add(movingBall);
+	
+
+	halfspace.isStatic = true;
+	halfspace.position = { 300, 950 };
+	halfspace.setRotationDegrees(0);
+	world.add(&halfspace);
+	halfspace.grippiness = 1;
+}
+
+void GalileanCannon()
+{
+	FizziksCircle* basketball = new FizziksCircle();
+	basketball->radius = 50;
+	basketball->position = { 500, 300 };
+	basketball->mass = 50.0f;
+	basketball->color = RED;
+	world.add(basketball);
+
+	FizziksCircle* baseball = new FizziksCircle();
+	baseball->radius = 20;
+	baseball->position = { 500, 250 }; 
+	baseball->mass = 2.f;
+	baseball->color = WHITE;
+	world.add(baseball);
+
+
+	halfspace.isStatic = true;
+	halfspace.position = { 300, 800 };
+	halfspace.setRotationDegrees(0);
+	world.add(&halfspace);
+	halfspace.grippiness = 1;
+}
 
 int main()
 {
-	InitWindow(InitialWidth, InitialHeight, "GAME2005 Joss Moo-Young 123456789");
+	InitWindow(InitialWidth, InitialHeight, "demo");
 	SetTargetFPS(TARGET_FPS);
 	halfspace.isStatic = true;
 	halfspace.position = { 300, 800 };
@@ -514,43 +615,9 @@ int main()
 	//halfspace2.setRotationDegrees(-15);
 	//world.add(&halfspace2);
 
-
-	FizziksCircle* circleA = new FizziksCircle();
-	FizziksCircle* circleB = new FizziksCircle();
-	FizziksCircle* circleC = new FizziksCircle();
-	FizziksCircle* circleD = new FizziksCircle();
-
-	circleA->position = { 300, 550 };
-	circleA->radius = 10;
-		   
-	circleB->position = { 300, 600 };
-	circleB->radius = 30;
-	circleB->mass = 5;
-	circleB->color = YELLOW;
-
-	circleC->position = { 400, 800 };
-	circleC->radius = 30;
-	circleC->color = PURPLE;
-	circleC->velocity = { 100, 0 };
-		   
-	circleD->position = { 800, 800 };
-	circleD->radius = 30;
-	circleD->color = PINK;
-	circleD->velocity = { 0, 0 };
-
-	world.add(circleA);
-	world.add(circleB);
-	world.add(circleC);
-	world.add(circleD);
-
-	halfspace.isStatic = true;
-	halfspace.position = { 300, 950 };
-	halfspace.setRotationDegrees(0);
-	world.add(&halfspace);
-	halfspace.grippiness = 1;
-
-
-
+	//BouncyBall();
+	//PoolTable();
+	GalileanCannon();
 
 	//halfspace2.isStatic = true;
 	//halfspace2.position = { 900, 900 };
@@ -566,3 +633,4 @@ int main()
 	CloseWindow();
 	return 0;
 }
+
